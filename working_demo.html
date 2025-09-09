@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏔️ Rockfall Prediction System - Working Demo</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .pulse {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #28a745;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 1; }
+            70% { transform: scale(1); opacity: 0.7; }
+            100% { transform: scale(0.95); opacity: 1; }
+        }
+
+        /* Enhanced Animation Effects */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
+            20%, 40%, 60%, 80% { transform: translateX(2px); }
+        }
+
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 5px rgba(231, 76, 60, 0.3); }
+            50% { box-shadow: 0 0 20px rgba(231, 76, 60, 0.8); }
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .alert-critical {
+            animation: shake 0.5s ease-in-out infinite, glow 2s ease-in-out infinite;
+        }
+
+        .new-data {
+            animation: fadeInUp 0.5s ease-out;
+        }
+
+        .risk-card.high-alert {
+            animation: bounce 1s ease-in-out infinite;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255,255,255,0.18);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #eee;
+        }
+
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .risk-overview {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .risk-card {
+            padding: 1.5rem;
+            border-radius: 10px;
+            text-align: center;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .risk-card:hover {
+            transform: scale(1.05);
+        }
+
+        .risk-low {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+        }
+
+        .risk-medium {
+            background: linear-gradient(135deg, #FF9800, #F57C00);
+        }
+
+        .risk-high {
+            background: linear-gradient(135deg, #F44336, #D32F2F);
+        }
+
+        .risk-number {
+            font-size: 2.5rem;
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        .site-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+
+        .site-card {
+            background: white;
+            border-radius: 10px;
+            padding: 1rem;
+            border-left: 5px solid #3498db;
+            transition: all 0.3s ease;
+        }
+
+        .site-card.high-risk {
+            border-left-color: #e74c3c;
+            background: #ffeaea;
+        }
+
+        .site-card.medium-risk {
+            border-left-color: #f39c12;
+            background: #fff8e1;
+        }
+
+        .site-card.low-risk {
+            border-left-color: #27ae60;
+            background: #e8f5e8;
+        }
+
+        .site-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .site-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        .risk-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .risk-badge.low {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .risk-badge.medium {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .risk-badge.high {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .sensor-data {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .alert-item {
+            background: white;
+            padding: 1rem;
+            margin-bottom: 0.5rem;
+            border-radius: 8px;
+            border-left: 4px solid #e74c3c;
+            animation: fadeInUp 0.3s ease;
+        }
+
+        .timestamp {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 0.5rem;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+            
+            .risk-overview {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">
+            🏔️ Rockfall Prediction System
+        </div>
+        <div class="status-indicator">
+            <div class="connection-status">
+                <div class="pulse"></div>
+                <span>🎮 Demo Mode Active</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Risk Overview -->
+        <div class="full-width">
+            <div class="risk-overview">
+                <div class="risk-card risk-low">
+                    <span class="risk-number">2</span>
+                    <div>Low Risk Sites</div>
+                </div>
+                <div class="risk-card risk-medium">
+                    <span class="risk-number">1</span>
+                    <div>Medium Risk Sites</div>
+                </div>
+                <div class="risk-card risk-high high-alert">
+                    <span class="risk-number">1</span>
+                    <div>High Risk Sites</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Monitoring Sites -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">📍 Live Monitoring Sites</h3>
+                <span style="color: #28a745;">✅ 3 Active</span>
+            </div>
+            <div class="site-grid">
+                <div class="site-card low-risk new-data">
+                    <div class="site-header">
+                        <div class="site-name">Mountain Ridge Site</div>
+                        <div class="risk-badge low">Low</div>
+                    </div>
+                    <div class="sensor-data">
+                        <div>Slope: 35.2°</div>
+                        <div>Rainfall: 12.5mm</div>
+                        <div>Vibration: 0.03g</div>
+                        <div>Moisture: 28%</div>
+                    </div>
+                    <div class="timestamp">Last update: 2 minutes ago</div>
+                </div>
+
+                <div class="site-card medium-risk new-data">
+                    <div class="site-header">
+                        <div class="site-name">Valley Monitoring Point</div>
+                        <div class="risk-badge medium">Medium</div>
+                    </div>
+                    <div class="sensor-data">
+                        <div>Slope: 42.1°</div>
+                        <div>Rainfall: 35.8mm</div>
+                        <div>Vibration: 0.12g</div>
+                        <div>Moisture: 45%</div>
+                    </div>
+                    <div class="timestamp">Last update: 1 minute ago</div>
+                </div>
+
+                <div class="site-card high-risk alert-critical">
+                    <div class="site-header">
+                        <div class="site-name">Cliff Face Observatory</div>
+                        <div class="risk-badge high">High</div>
+                    </div>
+                    <div class="sensor-data">
+                        <div>Slope: 48.5°</div>
+                        <div>Rainfall: 65.2mm</div>
+                        <div>Vibration: 0.25g</div>
+                        <div>Moisture: 55%</div>
+                    </div>
+                    <div class="timestamp">🚨 Alert triggered: 30 seconds ago</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Real-time Sensor Data Chart -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">📊 Real-time Sensor Data</h3>
+                <select id="siteSelect">
+                    <option value="S1">Mountain Ridge Site</option>
+                    <option value="S2">Valley Monitoring Point</option>
+                    <option value="S3">Cliff Face Observatory</option>
+                </select>
+            </div>
+            <div class="chart-container">
+                <canvas id="sensorChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Risk Level Timeline -->
+        <div class="card full-width">
+            <div class="card-header">
+                <h3 class="card-title">📈 Risk Level Timeline</h3>
+                <span>Last 24 Hours</span>
+            </div>
+            <div class="chart-container">
+                <canvas id="riskChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Recent Alerts -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">🚨 Recent Alerts</h3>
+                <span id="alertCount">3 Active</span>
+            </div>
+            <div id="alertsList">
+                <div class="alert-item">
+                    <strong>🔴 High Risk Alert</strong><br>
+                    Cliff Face Observatory: Rainfall threshold exceeded<br>
+                    📱 SMS sent to: +916384574029<br>
+                    📧 Email sent to: icanhelpyou009@gmail.com
+                    <div class="timestamp">2025-09-09 14:32:15</div>
+                </div>
+                <div class="alert-item">
+                    <strong>🟡 Medium Risk Alert</strong><br>
+                    Valley Monitoring Point: Increased vibration detected
+                    <div class="timestamp">2025-09-09 14:15:42</div>
+                </div>
+                <div class="alert-item">
+                    <strong>🟡 Medium Risk Alert</strong><br>
+                    Mountain Ridge Site: Soil moisture rising
+                    <div class="timestamp">2025-09-09 13:58:21</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Charts
+        const sensorCtx = document.getElementById('sensorChart').getContext('2d');
+        const riskCtx = document.getElementById('riskChart').getContext('2d');
+
+        // Sample data for sensor chart
+        const sensorChart = new Chart(sensorCtx, {
+            type: 'line',
+            data: {
+                labels: ['12:00', '12:30', '13:00', '13:30', '14:00', '14:30'],
+                datasets: [{
+                    label: 'Rainfall (mm)',
+                    data: [10, 15, 25, 40, 55, 65],
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                    tension: 0.4
+                }, {
+                    label: 'Vibration (g)',
+                    data: [0.02, 0.05, 0.08, 0.15, 0.20, 0.25],
+                    borderColor: '#e74c3c',
+                    backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                    tension: 0.4,
+                    yAxisID: 'y1'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        grid: {
+                            drawOnChartArea: false,
+                        },
+                    }
+                }
+            }
+        });
+
+        // Risk timeline chart
+        const riskChart = new Chart(riskCtx, {
+            type: 'line',
+            data: {
+                labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00'],
+                datasets: [{
+                    label: 'Mountain Ridge',
+                    data: [0.2, 0.3, 0.1, 0.4, 0.3, 0.2],
+                    borderColor: '#27ae60',
+                    backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                    tension: 0.4
+                }, {
+                    label: 'Valley Point',
+                    data: [0.4, 0.5, 0.6, 0.7, 0.6, 0.65],
+                    borderColor: '#f39c12',
+                    backgroundColor: 'rgba(243, 156, 18, 0.1)',
+                    tension: 0.4
+                }, {
+                    label: 'Cliff Face',
+                    data: [0.6, 0.7, 0.75, 0.8, 0.85, 0.9],
+                    borderColor: '#e74c3c',
+                    backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        min: 0,
+                        max: 1,
+                        ticks: {
+                            callback: function(value) {
+                                if (value < 0.3) return 'Low';
+                                if (value < 0.7) return 'Medium';
+                                return 'High';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // Simulate real-time updates
+        setInterval(() => {
+            // Add some visual feedback for "live" data
+            const cards = document.querySelectorAll('.site-card');
+            cards.forEach(card => {
+                card.classList.remove('new-data');
+                setTimeout(() => card.classList.add('new-data'), 100);
+            });
+
+            // Update timestamps
+            const timestamps = document.querySelectorAll('.timestamp');
+            timestamps.forEach(ts => {
+                if (ts.textContent.includes('minutes ago')) {
+                    const minutes = Math.floor(Math.random() * 5) + 1;
+                    ts.textContent = `Last update: ${minutes} minute${minutes > 1 ? 's' : ''} ago`;
+                }
+            });
+        }, 10000); // Update every 10 seconds
+
+        console.log('🏔️ Rockfall Prediction System Demo Active');
+        console.log('📧 Alerts configured for: icanhelpyou009@gmail.com');
+        console.log('📱 SMS configured for: +916384574029');
+        console.log('🎨 Enhanced animations active');
+    </script>
+</body>
+</html>

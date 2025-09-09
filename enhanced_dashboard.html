@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏔️ Rockfall Prediction System - Real-time Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@2.29.3/index.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .pulse {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .pulse.green {
+            background: #28a745;
+        }
+
+        .pulse.red {
+            background: #dc3545;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 1; }
+            70% { transform: scale(1); opacity: 0.7; }
+            100% { transform: scale(0.95); opacity: 1; }
+        }
+
+        /* Enhanced Animation Effects */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
+            20%, 40%, 60%, 80% { transform: translateX(2px); }
+        }
+
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 5px rgba(231, 76, 60, 0.3); }
+            50% { box-shadow: 0 0 20px rgba(231, 76, 60, 0.8); }
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes ripple {
+            0% {
+                transform: scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+
+        .alert-critical {
+            animation: shake 0.5s ease-in-out infinite, glow 2s ease-in-out infinite;
+        }
+
+        .new-data {
+            animation: fadeInUp 0.5s ease-out;
+        }
+
+        .risk-card.high-alert {
+            animation: bounce 1s ease-in-out infinite;
+        }
+
+        .ripple-effect {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .ripple-effect::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            animation: ripple 0.6s linear;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255,255,255,0.18);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #eee;
+        }
+
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .risk-overview {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .risk-card {
+            padding: 1.5rem;
+            border-radius: 10px;
+            text-align: center;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .risk-card:hover {
+            transform: scale(1.05);
+        }
+
+        .risk-low {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+        }
+
+        .risk-medium {
+            background: linear-gradient(135deg, #FF9800, #F57C00);
+        }
+
+        .risk-high {
+            background: linear-gradient(135deg, #F44336, #D32F2F);
+        }
+
+        .risk-number {
+            font-size: 2.5rem;
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        .site-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+
+        .site-card {
+            background: white;
+            border-radius: 10px;
+            padding: 1rem;
+            border-left: 5px solid #3498db;
+            transition: all 0.3s ease;
+        }
+
+        .site-card.high-risk {
+            border-left-color: #e74c3c;
+            background: #ffeaea;
+        }
+
+        .site-card.medium-risk {
+            border-left-color: #f39c12;
+            background: #fff8e1;
+        }
+
+        .site-card.low-risk {
+            border-left-color: #27ae60;
+            background: #e8f5e8;
+        }
+
+        .site-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .site-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        .risk-badge {
+            padding: 0.3rem 0.8rem;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: white;
+        }
+
+        .sensor-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .sensor-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.3rem 0;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 1rem;
+        }
+
+        .alerts-container {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .alert-item {
+            padding: 1rem;
+            margin-bottom: 0.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            animation: slideIn 0.3s ease;
+        }
+
+        .alert-high {
+            background: #ffeaea;
+            border-left-color: #e74c3c;
+        }
+
+        .alert-medium {
+            background: #fff8e1;
+            border-left-color: #f39c12;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(-100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .timestamp {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 0.5rem;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: #666;
+        }
+
+        .loading::after {
+            content: '';
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-left: 1rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+            
+            .header {
+                padding: 1rem;
+                flex-direction: column;
+                gap: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo">
+            🏔️ Rockfall Prediction System
+        </div>
+        <div class="status-indicator">
+            <div id="connectionStatus" class="connection-status disconnected">
+                <div class="pulse red"></div>
+                Connecting...
+            </div>
+            <div id="lastUpdate" class="timestamp">
+                Last update: Never
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Risk Overview -->
+        <div class="full-width">
+            <div class="risk-overview">
+                <div class="risk-card risk-low">
+                    <span class="risk-number" id="lowRiskCount">0</span>
+                    Low Risk Sites
+                </div>
+                <div class="risk-card risk-medium">
+                    <span class="risk-number" id="mediumRiskCount">0</span>
+                    Medium Risk Sites
+                </div>
+                <div class="risk-card risk-high">
+                    <span class="risk-number" id="highRiskCount">0</span>
+                    High Risk Sites
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Sites Data -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">📡 Live Monitoring Sites</div>
+                <div id="siteCount" class="timestamp">0 sites</div>
+            </div>
+            <div id="sitesContainer" class="site-grid">
+                <div class="loading">Connecting to data stream...</div>
+            </div>
+        </div>
+
+        <!-- Real-time Charts -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">📊 Real-time Sensor Data</div>
+                <select id="chartSiteSelector">
+                    <option value="">Select Site</option>
+                </select>
+            </div>
+            <div class="chart-container">
+                <canvas id="sensorChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Risk Timeline -->
+        <div class="card full-width">
+            <div class="card-header">
+                <div class="card-title">⏱️ Risk Level Timeline</div>
+                <div class="timestamp">Last 30 readings</div>
+            </div>
+            <div class="chart-container">
+                <canvas id="riskChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Alerts Panel -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">🚨 Recent Alerts</div>
+                <div id="alertCount" class="timestamp">0 alerts</div>
+            </div>
+            <div id="alertsContainer" class="alerts-container">
+                <div class="loading">Waiting for alerts...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class RockfallDashboard {
+            constructor() {
+                this.websocket = null;
+                this.isConnected = false;
+                this.sensorData = new Map();
+                this.riskHistory = [];
+                this.alerts = [];
+                this.charts = {};
+                
+                this.initializeCharts();
+                this.connectWebSocket();
+                
+                // Auto-reconnect
+                setInterval(() => {
+                    if (!this.isConnected) {
+                        this.connectWebSocket();
+                    }
+                }, 5000);
+            }
+
+            connectWebSocket() {
+                try {
+                    this.websocket = new WebSocket('ws://localhost:8765');
+                    
+                    this.websocket.onopen = () => {
+                        this.isConnected = true;
+                        this.updateConnectionStatus(true);
+                        console.log('✅ Connected to real-time data stream');
+                    };
+
+                    this.websocket.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+                        this.handleData(data);
+                    };
+
+                    this.websocket.onclose = () => {
+                        this.isConnected = false;
+                        this.updateConnectionStatus(false);
+                        console.log('❌ Disconnected from data stream');
+                    };
+
+                    this.websocket.onerror = (error) => {
+                        console.error('WebSocket error:', error);
+                        this.isConnected = false;
+                        this.updateConnectionStatus(false);
+                    };
+                } catch (error) {
+                    console.error('Failed to connect:', error);
+                    this.updateConnectionStatus(false);
+                }
+            }
+
+            updateConnectionStatus(connected) {
+                const statusEl = document.getElementById('connectionStatus');
+                const pulseEl = statusEl.querySelector('.pulse');
+                
+                if (connected) {
+                    statusEl.className = 'connection-status connected';
+                    statusEl.innerHTML = '<div class="pulse green"></div>Live Data Connected';
+                } else {
+                    statusEl.className = 'connection-status disconnected';
+                    statusEl.innerHTML = '<div class="pulse red"></div>Reconnecting...';
+                }
+            }
+
+            handleData(data) {
+                if (data.type === 'sensor_data') {
+                    this.processSensorData(data.readings);
+                    this.updateLastUpdateTime();
+                }
+            }
+
+            processSensorData(readings) {
+                // Store sensor data
+                readings.forEach(reading => {
+                    if (!this.sensorData.has(reading.site_id)) {
+                        this.sensorData.set(reading.site_id, []);
+                    }
+                    
+                    const siteData = this.sensorData.get(reading.site_id);
+                    siteData.push(reading);
+                    
+                    // Keep only last 50 readings per site
+                    if (siteData.length > 50) {
+                        siteData.shift();
+                    }
+                });
+
+                // Update risk history
+                const riskCounts = { Low: 0, Medium: 0, High: 0 };
+                readings.forEach(reading => {
+                    if (reading.risk) {
+                        riskCounts[reading.risk]++;
+                    }
+                });
+
+                this.riskHistory.push({
+                    timestamp: new Date(),
+                    ...riskCounts
+                });
+
+                // Keep only last 30 readings
+                if (this.riskHistory.length > 30) {
+                    this.riskHistory.shift();
+                }
+
+                // Check for alerts
+                readings.forEach(reading => {
+                    if (reading.risk === 'High' || (reading.risk === 'Medium' && reading.confidence > 0.8)) {
+                        this.addAlert(reading);
+                    }
+                });
+
+                this.updateUI(readings);
+            }
+
+            addAlert(reading) {
+                const alert = {
+                    id: Date.now(),
+                    timestamp: new Date(),
+                    site: reading.site_name || reading.site_id,
+                    risk: reading.risk,
+                    confidence: reading.confidence,
+                    message: `${reading.risk} risk detected at ${reading.site_name || reading.site_id}`
+                };
+
+                this.alerts.unshift(alert);
+                
+                // Keep only last 20 alerts
+                if (this.alerts.length > 20) {
+                    this.alerts.pop();
+                }
+
+                this.updateAlertsPanel();
+            }
+
+            updateUI(readings) {
+                this.updateRiskOverview(readings);
+                this.updateSitesPanel(readings);
+                this.updateCharts();
+                this.updateSiteSelector();
+            }
+
+            updateRiskOverview(readings) {
+                const counts = { Low: 0, Medium: 0, High: 0 };
+                readings.forEach(reading => {
+                    if (reading.risk && counts.hasOwnProperty(reading.risk)) {
+                        counts[reading.risk]++;
+                    }
+                });
+
+                document.getElementById('lowRiskCount').textContent = counts.Low;
+                document.getElementById('mediumRiskCount').textContent = counts.Medium;
+                document.getElementById('highRiskCount').textContent = counts.High;
+            }
+
+            updateSitesPanel(readings) {
+                const container = document.getElementById('sitesContainer');
+                const siteCount = document.getElementById('siteCount');
+                
+                container.innerHTML = '';
+                siteCount.textContent = `${readings.length} sites`;
+
+                readings.forEach(reading => {
+                    const siteCard = this.createSiteCard(reading);
+                    container.appendChild(siteCard);
+                });
+            }
+
+            createSiteCard(reading) {
+                const card = document.createElement('div');
+                card.className = `site-card ${reading.risk?.toLowerCase()}-risk`;
+                
+                const riskColor = {
+                    'High': '#e74c3c',
+                    'Medium': '#f39c12',
+                    'Low': '#27ae60'
+                }[reading.risk] || '#3498db';
+
+                card.innerHTML = `
+                    <div class="site-header">
+                        <div class="site-name">${reading.site_name || reading.site_id}</div>
+                        <div class="risk-badge" style="background: ${riskColor}">
+                            ${reading.risk || 'Unknown'} (${Math.round((reading.confidence || 0) * 100)}%)
+                        </div>
+                    </div>
+                    <div class="sensor-grid">
+                        <div class="sensor-item">
+                            <span>Slope:</span>
+                            <span>${reading.slope_angle_deg?.toFixed(1)}°</span>
+                        </div>
+                        <div class="sensor-item">
+                            <span>Rainfall:</span>
+                            <span>${reading.rainfall_mm_last24h?.toFixed(1)}mm</span>
+                        </div>
+                        <div class="sensor-item">
+                            <span>Vibration:</span>
+                            <span>${reading.vibration_g_rms?.toFixed(3)}g</span>
+                        </div>
+                        <div class="sensor-item">
+                            <span>Moisture:</span>
+                            <span>${reading.soil_moisture_pct?.toFixed(1)}%</span>
+                        </div>
+                        <div class="sensor-item">
+                            <span>Temperature:</span>
+                            <span>${reading.rock_temp_c?.toFixed(1)}°C</span>
+                        </div>
+                        <div class="sensor-item">
+                            <span>Slips:</span>
+                            <span>${reading.prev_minor_slips_count || 0}</span>
+                        </div>
+                    </div>
+                    <div class="timestamp">
+                        Last update: ${new Date(reading.timestamp).toLocaleTimeString()}
+                    </div>
+                `;
+
+                return card;
+            }
+
+            updateAlertsPanel() {
+                const container = document.getElementById('alertsContainer');
+                const alertCount = document.getElementById('alertCount');
+                
+                alertCount.textContent = `${this.alerts.length} alerts`;
+                
+                if (this.alerts.length === 0) {
+                    container.innerHTML = '<div class="loading">No alerts - All systems normal</div>';
+                    return;
+                }
+
+                container.innerHTML = '';
+                this.alerts.forEach(alert => {
+                    const alertEl = document.createElement('div');
+                    alertEl.className = `alert-item alert-${alert.risk.toLowerCase()}`;
+                    alertEl.innerHTML = `
+                        <div><strong>${alert.message}</strong></div>
+                        <div>Confidence: ${Math.round(alert.confidence * 100)}%</div>
+                        <div class="timestamp">${alert.timestamp.toLocaleString()}</div>
+                    `;
+                    container.appendChild(alertEl);
+                });
+            }
+
+            updateSiteSelector() {
+                const selector = document.getElementById('chartSiteSelector');
+                const currentValue = selector.value;
+                
+                // Clear and rebuild options
+                selector.innerHTML = '<option value="">Select Site</option>';
+                
+                this.sensorData.forEach((data, siteId) => {
+                    const option = document.createElement('option');
+                    option.value = siteId;
+                    option.textContent = data[data.length - 1]?.site_name || siteId;
+                    selector.appendChild(option);
+                });
+                
+                // Restore selection or select first site
+                if (currentValue && this.sensorData.has(currentValue)) {
+                    selector.value = currentValue;
+                } else if (this.sensorData.size > 0) {
+                    selector.value = Array.from(this.sensorData.keys())[0];
+                }
+                
+                this.updateSensorChart();
+            }
+
+            initializeCharts() {
+                // Sensor Chart
+                const sensorCtx = document.getElementById('sensorChart').getContext('2d');
+                this.charts.sensor = new Chart(sensorCtx, {
+                    type: 'line',
+                    data: {
+                        labels: [],
+                        datasets: [
+                            {
+                                label: 'Rainfall (mm)',
+                                borderColor: '#3498db',
+                                backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                                data: [],
+                                yAxisID: 'y'
+                            },
+                            {
+                                label: 'Vibration (g)',
+                                borderColor: '#e74c3c',
+                                backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                                data: [],
+                                yAxisID: 'y1'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { intersect: false },
+                        scales: {
+                            x: { display: true },
+                            y: { type: 'linear', display: true, position: 'left' },
+                            y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false } }
+                        }
+                    }
+                });
+
+                // Risk Timeline Chart
+                const riskCtx = document.getElementById('riskChart').getContext('2d');
+                this.charts.risk = new Chart(riskCtx, {
+                    type: 'line',
+                    data: {
+                        labels: [],
+                        datasets: [
+                            {
+                                label: 'High Risk Sites',
+                                borderColor: '#e74c3c',
+                                backgroundColor: 'rgba(231, 76, 60, 0.2)',
+                                data: [],
+                                fill: true
+                            },
+                            {
+                                label: 'Medium Risk Sites',
+                                borderColor: '#f39c12',
+                                backgroundColor: 'rgba(243, 156, 18, 0.2)',
+                                data: [],
+                                fill: true
+                            },
+                            {
+                                label: 'Low Risk Sites',
+                                borderColor: '#27ae60',
+                                backgroundColor: 'rgba(39, 174, 96, 0.2)',
+                                data: [],
+                                fill: true
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { display: true },
+                            y: { beginAtZero: true, max: 5 }
+                        }
+                    }
+                });
+
+                // Chart site selector change event
+                document.getElementById('chartSiteSelector').addEventListener('change', () => {
+                    this.updateSensorChart();
+                });
+            }
+
+            updateCharts() {
+                this.updateSensorChart();
+                this.updateRiskChart();
+            }
+
+            updateSensorChart() {
+                const siteId = document.getElementById('chartSiteSelector').value;
+                if (!siteId || !this.sensorData.has(siteId)) return;
+
+                const data = this.sensorData.get(siteId);
+                const last20 = data.slice(-20);
+
+                this.charts.sensor.data.labels = last20.map(d => 
+                    new Date(d.timestamp).toLocaleTimeString()
+                );
+                this.charts.sensor.data.datasets[0].data = last20.map(d => d.rainfall_mm_last24h);
+                this.charts.sensor.data.datasets[1].data = last20.map(d => d.vibration_g_rms * 1000); // Convert to mg
+                
+                this.charts.sensor.update('none');
+            }
+
+            updateRiskChart() {
+                if (this.riskHistory.length === 0) return;
+
+                this.charts.risk.data.labels = this.riskHistory.map(d => 
+                    d.timestamp.toLocaleTimeString()
+                );
+                this.charts.risk.data.datasets[0].data = this.riskHistory.map(d => d.High);
+                this.charts.risk.data.datasets[1].data = this.riskHistory.map(d => d.Medium);
+                this.charts.risk.data.datasets[2].data = this.riskHistory.map(d => d.Low);
+                
+                this.charts.risk.update('none');
+            }
+
+            updateLastUpdateTime() {
+                document.getElementById('lastUpdate').textContent = 
+                    `Last update: ${new Date().toLocaleTimeString()}`;
+            }
+        }
+
+        // Initialize dashboard when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new RockfallDashboard();
+        });
+    </script>
+</body>
+</html>
